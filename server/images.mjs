@@ -230,6 +230,15 @@ imagesRouter.param('id', async (_req, res, next, cardId) => {
   next();
 });
 
+// Owner card deletion: remove the card's stored images first so no orphaned files or objects
+// outlive it, then let the cards router delete the row.
+imagesRouter.delete('/:id', async (req, res, next) => {
+  if (req.role !== 'owner') return next();
+  const store = res.locals.imageStore;
+  for (const row of await store.list()) await store.remove(row.id);
+  next();
+});
+
 imagesRouter.get('/:id/images', async (req, res) => {
   const rows = await res.locals.imageStore.list();
   res.json({ images: rows.map(row => publicImage(req.params.id, row)) });

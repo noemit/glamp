@@ -612,6 +612,13 @@ cardsRouter.post('/:id/comments', parseJson, async (req, res) => {
   await ensureProfile(db, author);
   res.status(201).json({ comment: toComment(row) });
 });
+cardsRouter.delete('/:id', ownerOnly, async (req, res) => {
+  const db = await initStore();
+  const row = await getRow(db, req.params.id);
+  // Comments and activity rows go with the card (ON DELETE CASCADE).
+  await db.query(`DELETE FROM ${db.table} WHERE id = $1`, [row.id]);
+  res.status(204).end();
+});
 cardsRouter.use(handleDbError);
 
 export const agentsRouter = express.Router();
