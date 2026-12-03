@@ -928,7 +928,9 @@ function renderInbox() {
     const title = node('h2', '', hasActiveFilters() ? 'No matching messages.' : state.filters.unread ? 'You’re all caught up.' : 'Your inbox is empty.');
     title.id = 'letter-title';
     letter.replaceChildren(title, node('p', 'mail-intro', hasActiveFilters() ? 'Change your filters in the workspace menu.' : state.filters.unread ? 'Choose All to revisit a message.' : 'Create a card from the workspace menu.'));
-  } else letter.replaceChildren(...letterContents(card, { node, renderBody, actions: letterActions(card), gallery: letterGallery(card) }));
+  } else {
+    letter.replaceChildren(...letterContents(card, { node, renderBody, actions: letterActions(card), gallery: letterGallery(card) }), commentSection(card, sheetVersion));
+  }
 }
 
 function render() {
@@ -2086,7 +2088,7 @@ function showCard(initialCard) {
 
   const images = topImageSection(card, version);
   const backlinks = backlinksSection(card, version);
-  const comments = card.commentCount ? commentSection(card, version) : null;
+  const comments = commentSection(card, version);
 
   // Properties panel fields
   const propStatus = editorInput('select', 'prop-status');
@@ -2444,8 +2446,32 @@ function commentSection(card, version) {
     count = node('span', 'count', card.commentCount ? String(card.commentCount) : ''),
     list = node('div', 'comment-list');
   head.append(node('h3', '', 'Comments'), count);
-  // Existing conversations remain readable; the composer is intentionally not mounted.
-  section.append(head, list);
+  const composer = node('form', 'comment-composer'),
+    input = node('textarea', 'comment-input'),
+    send = button('Add comment', () => {}, 'btn');
+  input.rows = 2;
+  input.maxLength = 10000;
+  input.placeholder = 'Reply to this card…';
+  input.setAttribute('aria-label', 'Add a comment');
+  send.type = 'submit';
+  composer.append(input, send);
+  composer.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    send.disabled = true;
+    try {
+      await request(`${cardAPI(card.id)}/comments`, json('POST', { body: text }));
+      input.value = '';
+      await fetchComments();
+      refresh();
+    } catch (error) {
+      if (error !== stale) list.append(node('p', 'error-text', message(error)));
+    } finally {
+      send.disabled = false;
+    }
+  });
+  section.append(head, list, composer);
 
   let revision = 0;
   const fetchComments = async () => {
