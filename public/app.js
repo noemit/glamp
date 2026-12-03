@@ -2819,6 +2819,18 @@ function showAgentsManager(newTokenBanner = null) {
                 if (error !== stale && version === sheetVersion) sheetMessage(message(error));
               }
             }, 'btn sm'),
+            button('Delete', async () => {
+              if (!confirm(`Delete agent ${ag.name}? Only possible after its tokens are revoked and it has no cards or comments.`)) return;
+              try {
+                await request(`/api/agents/${encodeURIComponent(ag.name)}`, { method: 'DELETE' });
+                if (version === sheetVersion) {
+                  sheetMessage(`Deleted agent ${ag.name}.`);
+                  await loadAgents();
+                }
+              } catch (error) {
+                if (error !== stale && version === sheetVersion) sheetMessage(message(error));
+              }
+            }, 'btn sm danger'),
           );
         }
         top.append(ident, actions);
