@@ -762,6 +762,21 @@ agentsRouter.delete('/tokens/:id', ownerOnly, async (req, res) => {
   if (!rows.length) throw new CardError(404, 'Token not found.');
   res.status(204).end();
 });
+// Owner-only removal of a stale agent profile. Refused with 409 (not 403, which the UI treats as a
+// locked session) while the agent has an active token or any cards, assignments or comments.
+agentsRouter.delete('/:name', ownerOnly, async (req, res) => {
+  const name = checkAuthor(req.params.name, 'name', true);
+  if (name.toLowerCase() === 'owner') throw new CardError(409, 'The Owner cannot be deleted.');
+  const db = await initStore();
+  const [{ n: tokens }] = await db.query(`SELECT count(*) AS n FROM ${db.tokensTable} WHERE lower(agent_name) = lower($1) AND revoked_at IS NULL`, [name]);
+  if (Number(tokens)) throw new CardError(409, 'Revoke this agent\u2019s tokens first.');
+  const [{ n: cards }] = await db.query(`SELECT count(*) AS n FROM ${db.table} WHERE lower(author) = lower($1) OR lower(assignee) = lower($1)`, [name]);
+  const [{ n: comments }] = await db.query(`SELECT count(*) AS n FROM ${db.commentsTable} WHERE lower(author) = lower($1)`, [name]);
+  if (Number(cards) || Number(comments)) throw new CardError(409, 'This agent still has cards or comments; archive or delete them first.');
+  const rows = await db.query(`DELETE FROM ${db.profilesTable} WHERE lower(name) = lower($1) RETURNING name`, [name]);
+  if (!rows.length) throw new CardError(404, 'Agent not found.');
+  res.status(204).end();
+});
 agentsRouter.post('/', parseJson, (req, res) => saveProfile(req, res));
 agentsRouter.put('/:name', parseJson, (req, res) => saveProfile(req, res, req.params.name));
 agentsRouter.use(handleDbError);
