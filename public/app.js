@@ -2395,6 +2395,23 @@ function showCard(initialCard) {
       button('Add image', () => images.toggleUpload(), 'btn', 'image'),
       unreadAction,
       button(card.archived ? 'Restore' : 'Archive', () => archiveAction(!card.archived), 'btn', 'archive'),
+      button('Delete', async () => {
+        if (!confirm('Permanently delete this card and its comments? This cannot be undone.')) return;
+        for (const b of actions.querySelectorAll('button')) b.disabled = true;
+        try {
+          await request(cardAPI(card.id), { method: 'DELETE' });
+          if (version === sheetVersion) {
+            closeDoc(true);
+            notify('Card deleted.');
+          }
+          refresh();
+        } catch (error) {
+          if (error !== stale && version === sheetVersion) {
+            sheetMessage(message(error));
+            for (const b of actions.querySelectorAll('button')) b.disabled = false;
+          }
+        }
+      }, 'btn danger'),
       button(
         'Copy link',
         async () => {
