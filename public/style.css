@@ -3259,3 +3259,6 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+
+.comment-composer { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.comment-input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; resize: vertical; }
